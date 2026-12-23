@@ -422,3 +422,54 @@ test('erro na função do usuário não quebra a lib', async ({ page }) => {
     expect(errorState.errors.every(e => e.includes('[JetDnD]'))).toBe(true);
     errorState.errors.length = 0;
 });
+
+// ---------- Correções da v1.1.1 ----------
+
+test('seta para o lado pula a dropzone escondida', async ({ page }) => {
+    await fixture(page, TWO_ZONES.replace('<div class="zone jt-dropzone" id="z2"></div>',
+        '<div class="zone jt-dropzone" id="hidden" style="display: none"></div><div class="zone jt-dropzone" id="z2"></div>'));
+    await page.evaluate(() => JetDnD.init());
+    await page.locator('#c1').focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    await expect(page.locator('#hidden > .card')).toHaveCount(0);
+    await expect(page.locator('#z2 > #c1')).toHaveCount(1);
+});
+
+test('instruções e aria-live voltam depois que a página troca o body (hx-boost)', async ({ page }) => {
+    await fixture(page, TWO_ZONES);
+    await page.evaluate(() => JetDnD.init());
+    // O mesmo que o hx-boost faz: troca o conteúdo inteiro do <body>
+    await page.evaluate(html => { document.body.innerHTML = html; }, TWO_ZONES);
+    await nextFrames(page);
+    const describedBy = await page.locator('#c1').getAttribute('aria-describedby');
+    await expect(page.locator(`[id="${describedBy}"]`)).toHaveCount(1);
+    await page.locator('#c1').focus();
+    await page.keyboard.press('Space');
+    await expect(page.locator('[aria-live]')).toHaveText(/Position 1 of 3/);
+});
+
+test('o <style> injetado leva o nonce (opção ou o do <script> da lib)', async ({ page }) => {
+    await fixture(page, TWO_ZONES);
+    const nonce = await page.evaluate(() => {
+        JetDnD.init({ nonce: 'abc123' });
+        return [...document.head.querySelectorAll('style')].at(-1).nonce;
+    });
+    expect(nonce).toBe('abc123');
+});
+
+test('caneta em card sem alça também usa o toque longo', async ({ page }) => {
+    await fixture(page, TWO_ZONES);
+    await page.evaluate(() => JetDnD.init({ longPressDelay: 200 }));
+    const { x, y } = await center(page.locator('#c1'));
+    const down = await page.evaluate(([x, y]) => {
+        const opts = { pointerId: 7, pointerType: 'pen', isPrimary: true, button: 0, bubbles: true, clientX: x, clientY: y };
+        document.querySelector('#c1').dispatchEvent(new PointerEvent('pointerdown', opts));
+        return document.querySelector('#c1').classList.contains('jt-dragging');
+    }, [x, y]);
+    expect(down).toBe(false); // Ainda não: espera o tempo do toque longo
+    await expect(page.locator('#c1')).toHaveClass(/jt-dragging/);
+    await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'pen', bubbles: true })));
+    await expect(page.locator('.jt-dragging')).toHaveCount(0);
+});

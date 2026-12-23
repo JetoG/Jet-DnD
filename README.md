@@ -100,7 +100,8 @@ const dnd = JetDnD.init({
 | `dropzone` | `'.jt-dropzone'` | Seletor das áreas onde eles podem ser soltos. |
 | `handle` | `'.jt-handle'` | Seletor da alça. Aceita vários, separados por vírgula. Veja [Alça](#alça). |
 | `dragThreshold` | `4` | Quantos pixels o ponteiro precisa andar para o clique virar arrasto. |
-| `longPressDelay` | `400` | No toque, quanto tempo (em ms) segurar o dedo para pegar um card sem alça. |
+| `longPressDelay` | `400` | No toque e na caneta, quanto tempo (em ms) segurar parado para pegar um card sem alça. |
+| `nonce` | `null` | Nonce da CSP para o `<style>` que a lib injeta. Sem ele, a lib usa o nonce do próprio `<script>`, se tiver. |
 | `accepts` | `null` | Função `(card, dropzone, from) => true/false` que decide se o card pode cair na dropzone. Veja [Grupos e regras](#grupos-e-regras-onde-cada-card-pode-cair). |
 | `actions` | `{}` | Funções que o `data-jt-drop` pode chamar, pelo nome: `{ marcarComoConcluida }`. Veja [Reagindo ao arrasto](#reagindo-ao-arrasto). |
 | `globalDropActions` | `true` | O `data-jt-drop` também procura funções globais? Use `false` se o HTML puder ter conteúdo vindo de usuários. |
@@ -481,7 +482,7 @@ JetDnD.init({ onDrop: salvarNoNavegador });
 
 ## Compatibilidade
 
-Navegadores modernos: **Chrome e Edge 104+, Firefox 112+ e Safari 15.5+** (de 2022 em diante). A lib usa Pointer Events, a propriedade CSS `translate` e o atributo `inert`.
+Navegadores modernos: **Chrome e Edge 104+, Firefox 112+ e Safari 15.5+** (de 2022 em diante). A lib usa Pointer Events, a propriedade CSS `translate` e o atributo `inert`. O `:has()` do CSS (Chrome 105+, Firefox 121+) só serve para tirar o balão de copiar no iPhone, onde todo navegador usa o motor do Safari e tem `:has()` desde a 15.4; no Chrome e no Firefox mais antigos, essa regra só é ignorada.
 
 ## Limitações conhecidas
 

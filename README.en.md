@@ -100,9 +100,10 @@ const dnd = JetDnD.init({
 | `dropzone` | `'.jt-dropzone'` | Selector for the areas where they can be dropped. |
 | `handle` | `'.jt-handle'` | Selector for the handle. Accepts several, separated by commas. See [Handle](#handle). |
 | `dragThreshold` | `4` | How many pixels the pointer must move for a click to become a drag. |
-| `longPressDelay` | `400` | On touch, how long (in ms) to hold the finger down to pick up a card without a handle. |
+| `longPressDelay` | `400` | On touch or pen, how long (in ms) to hold still to pick up a card without a handle. |
+| `nonce` | `null` | CSP nonce for the `<style>` the library injects. Without it, the library uses the nonce of its own `<script>`, if it has one. |
 | `accepts` | `null` | Function `(card, dropzone, from) => true/false` that decides whether the card can go into the dropzone. See [Groups and rules](#groups-and-rules-where-each-card-can-go). |
-| `actions` | `{}` | Functions that `data-jt-drop` can call, by name: `{ markAsDone }`. See [Reacting to a drag](#reacting-to-a-drag). |
+| `actions` | `{}` | Functions that `data-jt-drop` can call, by name: `{ markAsDone }`. See [Reacting to drags](#reacting-to-drags). |
 | `globalDropActions` | `true` | Should `data-jt-drop` also look for global functions? Use `false` if the HTML can contain user-generated content. |
 | `autoScroll` | `true` | Scrolls automatically when close to the edge of a scrollable area (or of the window). |
 | `scrollEdge` | `40` | Size (in px) of the strip near the edge that triggers scrolling. |
@@ -481,7 +482,7 @@ JetDnD.init({ onDrop: saveInBrowser });
 
 ## Browser support
 
-Modern browsers: **Chrome and Edge 104+, Firefox 112+ and Safari 15.5+** (2022 onwards). The library uses Pointer Events, the CSS `translate` property and the `inert` attribute.
+Modern browsers: **Chrome and Edge 104+, Firefox 112+ and Safari 15.5+** (2022 onwards). The library uses Pointer Events, the CSS `translate` property and the `inert` attribute. The CSS `:has()` (Chrome 105+, Firefox 121+) is only used to stop the copy bubble on iPhone, where every browser runs on Safari's engine and has had it since 15.4; on older Chrome and Firefox, that rule is simply skipped.
 
 ## Known limitations
 

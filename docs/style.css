@@ -367,7 +367,17 @@ h1, h2, h3, p {
     background-color: var(--column);
 }
 
-/* Cada tile tem a sua cor (--hue no HTML), e ela vai junto quando o tile muda de lugar */
+/* Cada tile tem a sua cor (data-hue no HTML), e ela vai junto quando o tile muda de lugar.
+   A cor vem do CSS, e não de style="" no HTML, para a demo funcionar também com uma CSP estrita */
+.tile[data-hue="210"] { --hue: 210; }
+.tile[data-hue="260"] { --hue: 260; }
+.tile[data-hue="330"] { --hue: 330; }
+.tile[data-hue="10"]  { --hue: 10; }
+.tile[data-hue="35"]  { --hue: 35; }
+.tile[data-hue="140"] { --hue: 140; }
+.tile[data-hue="175"] { --hue: 175; }
+.tile[data-hue="290"] { --hue: 290; }
+
 .tile {
     aspect-ratio: 1; /* Quadrado */
     display: grid;

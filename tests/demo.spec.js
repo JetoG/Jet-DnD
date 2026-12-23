@@ -195,15 +195,28 @@ test.describe('toque', () => {
 
     test('toque longo pega um card sem alça; deslizar rápido não pega', async ({ page }) => {
         const send = await touch(page);
-        const box = await card(page, 'Criar tela de login').boundingBox();
-        const x = box.x + box.width / 2, y = box.y + box.height / 2;
-        const target = await edgeOf(card(page, 'Modo escuro'), 'after');
+        let box = await card(page, 'Criar tela de login').boundingBox();
+        let x = box.x + box.width / 2, y = box.y + box.height / 2;
 
         // Deslizar antes do tempo do toque longo: não é arrasto
         await send('touchStart', [[x, y, 1]]);
         await send('touchMove', [[x, y + 30, 1]]);
         await send('touchEnd', []);
         await expect(page.locator('.jt-dragging')).toHaveCount(0);
+
+        // O deslizar rolou a página (e o Chromium pode continuar rolando um pouco depois).
+        // Espera a rolagem parar e volta ao topo, senão o toque longo cai no meio da rolagem
+        // e as posições medidas antes não valem mais
+        await expect.poll(async () => {
+            const before = await page.evaluate(() => scrollY);
+            await nextFrames(page);
+            return before === await page.evaluate(() => scrollY);
+        }).toBe(true);
+        await page.evaluate(() => scrollTo(0, 0));
+        await nextFrames(page);
+        box = await card(page, 'Criar tela de login').boundingBox();
+        x = box.x + box.width / 2; y = box.y + box.height / 2;
+        const target = await edgeOf(card(page, 'Modo escuro'), 'after');
 
         // Segurar parado e depois arrastar
         await send('touchStart', [[x, y, 1]]);

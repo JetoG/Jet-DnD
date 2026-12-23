@@ -17,12 +17,17 @@
     'use strict'; // Modo estrito: o navegador avisa erros que normalmente passariam calados
 
     // Fora do navegador (ex.: renderização no servidor com Node) não existe window nem DOM:
-    // a lib não faz nada, em vez de quebrar o import com ReferenceError
+    // a lib não faz nada, em vez de quebrar o import com ReferenceError.
+    // De propósito, ela também não exporta nada aí: no Node puro, require() devolve {}
     if (typeof window === 'undefined') return;
 
     // Se a lib for incluída duas vezes na página, a segunda não faz nada
     // (sem isso, os listeners seriam registrados de novo e cada arrasto rodaria duas vezes)
     if (window.JetDnD) return;
+
+    // Nonce do <script> que carregou a lib (CSP estrita). O <style> injetado usa o mesmo,
+    // senão a CSP bloqueia o CSS. Precisa ser lido agora: depois, o currentScript vira null
+    const SCRIPT_NONCE = document.currentScript?.nonce || null;
 
     // Opções padrão. Quem usa a lib pode trocar qualquer uma delas no init
     const DEFAULTS = {
@@ -30,7 +35,8 @@
         dropzone: '.jt-dropzone',   // Onde eles podem ser soltos
         handle: '.jt-handle',       // Alça (opcional): se o card tiver, só ela arrasta. Pode ter mais de uma por card e aceita vários seletores (ex.: '.alca, .titulo')
         dragThreshold: 4,           // Distância mínima (em px) que o ponteiro precisa andar para o clique virar arrasto
-        longPressDelay: 400,        // Tempo (em ms) segurando o dedo parado para começar o arrasto no toque, em cards sem alça
+        longPressDelay: 400,        // Tempo (em ms) segurando o dedo (ou a caneta) parado para começar o arrasto, em cards sem alça
+        nonce: null,                // Nonce da CSP para o <style> que a lib injeta. Sem ele, usa o do <script> da lib (se tiver)
 
         // Auto-scroll: com o ponteiro perto da borda de uma área com rolagem (ou da janela), ela rola sozinha
         autoScroll: true,
@@ -226,6 +232,8 @@
             :is(${options.draggable}):not(:has(:is(${options.handle}))) { -webkit-touch-callout: none; }
             :where(.jt-clone) { opacity: 0.5; }
         `;
+        let nonce = options.nonce ?? SCRIPT_NONCE;
+        if (nonce) style.nonce = nonce;
         document.head.append(style);
 
         // ---------- Teclado e leitores de tela ----------
@@ -245,6 +253,16 @@
         // document.body ainda não existe se o init for chamado no <head>; aí usa o <html>
         (document.body ?? document.documentElement).append(instructions, liveRegion);
 
+        /**
+         - Coloca as instruções e a região viva de volta na página se elas sumiram
+         - (ex.: o hx-boost do HTMX troca o <body> inteiro e leva os dois junto)
+         */
+        function ensureA11yNodes() {
+            if (destroyed) return;
+            let missing = [instructions, liveRegion].filter(el => !el.isConnected);
+            if (missing.length) (document.body ?? document.documentElement).append(...missing);
+        }
+
         document.addEventListener('keydown', jtKeyDown);
         document.addEventListener('focusout', onFocusOut);
 
@@ -252,6 +270,7 @@
         // são adicionados à página, para os cards criados depois também ficarem focáveis
         prepareFocusTargets(document);
         const observer = new MutationObserver(mutations => {
+            ensureA11yNodes(); // Se a página trocou o <body>, as instruções voltam antes dos cards novos apontarem para elas
             mutations.forEach(mutation => mutation.addedNodes.forEach(node => {
                 if (node.nodeType === Node.ELEMENT_NODE) prepareFocusTargets(node);
             }));
@@ -360,9 +379,10 @@
             document.addEventListener('pointerup', onOwnPointerEnd);
             document.addEventListener('pointercancel', onOwnPointerEnd); // O navegador pode cancelar o toque (ex.: uma notificação, um gesto do sistema)
 
-            // No toque, em card sem alça: o arrasto só começa depois de segurar o dedo parado.
-            // Um toque rápido deslizando o dedo continua rolando a página normalmente
-            if (e.pointerType === 'touch' && !cardHasHandle) {
+            // No toque e na caneta, em card sem alça: o arrasto só começa depois de segurar parado.
+            // Um toque rápido deslizando continua rolando a página normalmente
+            // (a caneta também rola a página no celular e no tablet, igual ao dedo)
+            if (e.pointerType !== 'mouse' && !cardHasHandle) {
                 longPressTimer = setTimeout(() => {
                     longPressTimer = null;
                     jtDragStart();
@@ -414,7 +434,8 @@
          - @param {TouchEvent} e - Evento de toque
          */
         function preventTouchScroll(e) {
-            if (isDragging) e.preventDefault();
+            // Se a página já começou a rolar, o navegador não deixa cancelar (e reclama no console)
+            if (isDragging && e.cancelable) e.preventDefault();
         }
 
         /**
@@ -1007,6 +1028,16 @@
             return [...dropzone.children].filter(el => el.matches(options.draggable) && el !== cardClone);
         }
 
+        /**
+         - O elemento aparece na tela? (display: none nele ou num pai, ou fora da página, não aparece)
+         - @param {HTMLElement} el
+         - @returns {boolean}
+         */
+        function isVisible(el) {
+            if (el.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+            return el.getClientRects().length > 0; // Navegadores sem checkVisibility (Safari antes da 17.4)
+        }
+
         // ---------- Teclado ----------
 
         /**
@@ -1189,12 +1220,13 @@
                     if (direction === 'up') neighbor.before(card);
                     else neighbor.after(card);
                 } else {
-                    // Todas as dropzones da página, na ordem em que aparecem; procura a próxima que aceite o card
+                    // Todas as dropzones da página, na ordem em que aparecem; procura a próxima visível que aceite o card
+                    // (uma coluna escondida, ex.: aba fechada ou display: none, fica de fora)
                     let dropzones = [...document.querySelectorAll(options.dropzone)];
                     let step = direction === 'left' ? -1 : 1;
                     let target = null;
                     for (let i = dropzones.indexOf(dropzone) + step; i >= 0 && i < dropzones.length; i += step) {
-                        if (canDrop(dropzones[i])) {
+                        if (isVisible(dropzones[i]) && canDrop(dropzones[i])) {
                             target = dropzones[i];
                             break;
                         }
@@ -1309,6 +1341,7 @@
             let parent = currentCard?.parentElement;
             if (!parent) return; // O card saiu da página: não há posição para anunciar
             let cards = getCards(parent);
+            ensureA11yNodes();
             liveRegion.textContent = message
                 .replace('{position}', cards.indexOf(currentCard) + 1)
                 .replace('{total}', cards.length);
@@ -1481,6 +1514,7 @@
     // A única coisa que a lib expõe para a página
     window.JetDnD = { init, version: '1.1.0' };
 
-    // Com um bundler (webpack, Vite...) ou require(), a lib também funciona como módulo CommonJS
+    // Com um bundler (webpack, Vite...), o código roda no navegador e a lib também funciona como módulo CommonJS.
+    // (No Node puro a lib já saiu lá no começo, sem window, e não chega aqui)
     if (typeof module === 'object' && module.exports) module.exports = window.JetDnD;
 })();
