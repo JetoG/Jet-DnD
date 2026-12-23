@@ -282,7 +282,7 @@ dnd.destroy();                    // Turns it off: removes the listeners and can
 dnd.setMessages({ ... });         // Changes the screen reader messages
 dnd.options;                      // The options in use (read-only: the object is frozen)
 
-JetDnD.version;                   // '1.1.0'
+JetDnD.version;                   // '1.2.0'
 ```
 
 - If a selector option is invalid, `init` throws an error (`SyntaxError` or `TypeError`) and doesn't set anything up on the page. Invalid numeric options (e.g. `scrollSpeed: -1`) fall back to the default, with a console warning.

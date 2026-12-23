@@ -1,5 +1,5 @@
 /**
- - Jet DnD v1.1.0 — arraste e solte em JavaScript puro, sem dependências.
+ - Jet DnD v1.2.0 — arraste e solte em JavaScript puro, sem dependências.
  - Funciona com mouse, toque e caneta.
  - https://github.com/JetoG/Jet-DnD · Licença MIT · Feito por Jean / Jeto
  -
@@ -1512,7 +1512,7 @@
     }
 
     // A única coisa que a lib expõe para a página
-    window.JetDnD = { init, version: '1.1.0' };
+    window.JetDnD = { init, version: '1.2.0' };
 
     // Com um bundler (webpack, Vite...), o código roda no navegador e a lib também funciona como módulo CommonJS.
     // (No Node puro a lib já saiu lá no começo, sem window, e não chega aqui)

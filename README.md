@@ -282,7 +282,7 @@ dnd.destroy();                    // Desliga: remove os listeners e cancela um a
 dnd.setMessages({ ... });         // Troca as mensagens para leitores de tela
 dnd.options;                      // As opções em uso (só leitura: o objeto é congelado)
 
-JetDnD.version;                   // '1.1.0'
+JetDnD.version;                   // '1.2.0'
 ```
 
 - Se um seletor das opções for inválido, o `init` lança um erro (`SyntaxError` ou `TypeError`) e não liga nada na página. Opções numéricas inválidas (ex.: `scrollSpeed: -1`) voltam ao padrão, com um aviso no console.
